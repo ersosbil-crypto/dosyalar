@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js"></script>
+</head>
+<body>
+  <video class="input_video"></video>
+  <canvas class="output_canvas" width="480" height="640"></canvas>
+
+  <script>
+    const video = document.querySelector('.input_video');
+    const canvas = document.querySelector('.output_canvas');
+    const ctx = canvas.getContext('2d');
+
+    const pose = new Pose({locateFile: (file) => {
+      return `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`;
+    }});
+
+    pose.setOptions({
+      modelComplexity: 1,
+      smoothLandmarks: true,
+      minDetectionConfidence: 0.7,
+      minTrackingConfidence: 0.7
+    });
+
+    pose.onResults(onResults);
+
+    const camera = new Camera(video, {
+      onFrame: async () => {
+        await pose.send({image: video});
+      },
+      width: 480,
+      height: 640
+    });
+    camera.start();
+
+    function onResults(results) {
+      ctx.save();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(results.image, 0, 0, canvas.width, canvas.height);
+
+      if (results.poseLandmarks) {
+        drawConnectors(ctx, results.poseLandmarks, POSE_CONNECTIONS, {color: '#00FF00', lineWidth: 4});
+        drawLandmarks(ctx, results.poseLandmarks, {color: '#FF0000', lineWidth: 2});
+
+        // EL YUKARIDA MI KONTROL
+        const leftHand = results.poseLandmarks[15];
+        const nose = results.poseLandmarks[0];
+
+        if (leftHand.y < nose.y - 0.2) {
+          ctx.fillStyle = 'green';
+          ctx.fillText('EL YUKARIDA! DOĞRU!', 10, 50);
+        } else {
+          ctx.fillStyle = 'red';
+          ctx.fillText('ELİNİ YUKARI KALDIR!', 10, 50);
+        }
+      }
+      ctx.restore();
+    }
+  </script>
+</body>
+</html>
